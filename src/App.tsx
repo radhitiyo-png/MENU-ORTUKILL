@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { Product, CartItem, SheetsConfig, OrderDetails } from './types/menu';
-import { INITIAL_PRODUCTS, STORE_INFO } from './data/initialMenu';
+import { STORE_INFO } from './data/initialMenu';
 import { fetchProductsFromSheets, getSheetsConfig, saveSheetsConfig, getCachedOrInitialProducts } from './services/sheetsService';
 
 import { Header } from './components/Header';
@@ -9,13 +9,23 @@ import { CategoryFilter } from './components/CategoryFilter';
 import { SearchBar } from './components/SearchBar';
 import { MenuItemCard } from './components/MenuItemCard';
 import { CartDrawer } from './components/CartDrawer';
-import { CheckoutModal } from './components/CheckoutModal';
-import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
-import { VerticalMenuView } from './components/VerticalMenuView';
 
-import { ShoppingBag, Truck, MessageCircle, MapPin, Sparkles, AlertCircle, Camera } from 'lucide-react';
+import { ShoppingBag, AlertCircle } from 'lucide-react';
+import { MotionConfig, LazyMotion, AnimatePresence, domAnimation } from 'motion/react';
+import * as m from 'motion/react-m';
 import bgWebImage from './assets/images/ORTUKILL bg web.jpg';
+
+// Lazy-load non-initial heavy modals (Leaflet map picker, html-to-image, Sheets modal)
+const CheckoutModal = lazy(() =>
+  import('./components/CheckoutModal').then((mod) => ({ default: mod.CheckoutModal }))
+);
+const GoogleSheetsModal = lazy(() =>
+  import('./components/GoogleSheetsModal').then((mod) => ({ default: mod.GoogleSheetsModal }))
+);
+const VerticalMenuView = lazy(() =>
+  import('./components/VerticalMenuView').then((mod) => ({ default: mod.VerticalMenuView }))
+);
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>(() => {
@@ -199,7 +209,9 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] text-slate-100 flex flex-col font-sans pb-24 md:pb-12 selection:bg-wine-700 selection:text-white relative overflow-x-hidden">
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={domAnimation}>
+        <div className="min-h-screen bg-[var(--bg-base)] text-slate-100 flex flex-col font-sans pb-28 md:pb-24 selection:bg-wine-700 selection:text-white relative overflow-x-hidden">
       {/* 1. Deep Base Background Color */}
       <div className="absolute inset-0 pointer-events-none z-0 bg-[var(--bg-base)]" />
 
@@ -252,8 +264,7 @@ export default function App() {
         {/* Category Header Label */}
         {selectedCategory !== 'SEMUA' && (
           <div className="px-4 sm:px-6 mt-4 mb-1">
-            <h2 className="font-cinzel font-bold text-lg text-rose-200 tracking-wider flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-rose-500 inline-block animate-pulse"></span>
+            <h2 className="font-cinzel font-bold text-lg text-rose-100 tracking-wider">
               {selectedCategory}
             </h2>
           </div>
@@ -262,10 +273,15 @@ export default function App() {
         {/* Product Cards List */}
         <div className="px-4 sm:px-6 my-4">
           {filteredProducts.length === 0 ? (
-            <div className="p-12 text-center bg-[#19060a] rounded-3xl border border-rose-900/40 space-y-3">
-              <AlertCircle className="w-10 h-10 text-rose-400 mx-auto opacity-70" />
-              <h3 className="font-cinzel font-bold text-lg text-rose-100">Produk Tidak Ditemukan</h3>
-              <p className="text-xs text-rose-300/70 max-w-sm mx-auto">
+            <m.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="p-12 text-center glass-card-lite rounded-3xl space-y-3"
+            >
+              <AlertCircle className="w-10 h-10 text-rose-300/80 mx-auto opacity-80" aria-hidden="true" />
+              <h3 className="font-cinzel font-bold text-lg text-white">Produk Tidak Ditemukan</h3>
+              <p className="text-xs sm:text-sm text-rose-100/75 max-w-sm mx-auto leading-relaxed">
                 Tidak ada produk yang cocok dengan pencarian &quot;{searchTerm}&quot;. Coba gunakan kata kunci lain atau ubah kategori.
               </p>
               <button
@@ -273,11 +289,11 @@ export default function App() {
                   setSearchTerm('');
                   setSelectedCategory('SEMUA');
                 }}
-                className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white rounded-xl text-xs font-bold transition-all"
+                className="min-h-[40px] px-4 py-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Reset Filter &amp; Tampilkan Semua
               </button>
-            </div>
+            </m.div>
           ) : (
             <div key={selectedCategory} className="flex flex-col gap-2.5 animate-glass-switch">
               {filteredProducts.map((product, idx) => (
@@ -296,115 +312,125 @@ export default function App() {
         </div>
       </main>
 
-      {/* Floating Action Buttons: Copy to PNG & Checkout (disembunyikan saat checkout/cart/vertical menu/order success dibuka agar tidak menutupi tampilan) */}
-      {!isCheckoutOpen && !isCartOpen && !isVerticalMenuOpen && !orderSuccessData && (
-        <div className="fixed right-3 sm:right-6 top-3 sm:top-5 z-40 flex items-center gap-2">
-          {/* Quick Floating Button: Copy to PNG */}
-          <button
-            onClick={() => {
-              setAutoCaptureVertical(true);
-              setIsVerticalMenuOpen(true);
+      {/* Floating Checkout Button — Desktop only (mobile checkout is merged into bottom Liquid Glass dock) */}
+      <AnimatePresence>
+        {!isCheckoutOpen && !isCartOpen && !isVerticalMenuOpen && !orderSuccessData && (
+          <m.div
+            key="desktop-checkout-btn"
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="hidden md:flex fixed right-6 top-5 z-40 items-center"
+          >
+            <m.button
+              onClick={() => setIsCartOpen(true)}
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              aria-label="Checkout di sini"
+              className="glass-floating-pill flex items-center gap-2.5 px-4 py-2.5 text-white rounded-full transition-[transform,filter] duration-150 hover:brightness-110 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+            >
+              <div className="relative flex items-center justify-center shrink-0">
+                <ShoppingBag className="w-5 h-5 text-amber-200 transition-transform duration-150 group-hover:scale-105" aria-hidden="true" />
+                {totalCartItems > 0 && (
+                  <span className="absolute -top-2.5 -right-2.5 bg-amber-400 text-[#1b0306] text-xs font-price font-black min-w-5 h-5 px-1 rounded-full flex items-center justify-center shadow border border-[#1b0306]/70 tabular-nums">
+                    {totalCartItems}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 whitespace-nowrap">
+                <span className="font-semibold text-sm tracking-wide">
+                  Checkout di sini
+                </span>
+
+                {totalCartPrice > 0 && (
+                  <span className="border-l border-white/25 pl-2.5 text-amber-200 font-price font-extrabold text-sm tabular-nums">
+                    {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(totalCartPrice)}
+                  </span>
+                )}
+              </div>
+            </m.button>
+          </m.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modals with AnimatePresence */}
+      <AnimatePresence>
+        {isCartOpen && (
+          <CartDrawer
+            key="cart-drawer"
+            isOpen={isCartOpen}
+            onClose={() => setIsCartOpen(false)}
+            cartItems={cartItems}
+            useRedPrice={sheetsConfig.useRedPrice}
+            onUpdateQuantity={handleUpdateCartQuantity}
+            onClearCart={handleClearCart}
+            onProceedToCheckout={() => {
+              setIsCartOpen(false);
+              setIsCheckoutOpen(true);
             }}
-            type="button"
-            aria-label="Copy to PNG"
-            title="Tampilkan Menu Vertikal & Copy to PNG"
-            className="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 bg-gradient-to-r from-rose-700 via-rose-600 to-rose-700 hover:from-rose-600 hover:to-rose-500 text-white font-black rounded-full shadow-2xl shadow-rose-950/80 border-2 border-rose-400/80 transition-all duration-300 transform hover:scale-105 active:scale-95 cursor-pointer text-xs sm:text-sm"
-          >
-            <Camera className="w-4 h-4 stroke-[2.5]" />
-            <span className="hidden sm:inline">Copy to PNG</span>
-          </button>
+          />
+        )}
+      </AnimatePresence>
 
-          {/* Dedicated Floating Checkout Button (Always Expanded) */}
-          <button
-            onClick={() => setIsCartOpen(true)}
-            type="button"
-            aria-label="Checkout di sini"
-            className="flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-rose-700 via-rose-600 to-rose-700 hover:from-rose-600 hover:to-rose-500 text-white rounded-full shadow-2xl shadow-rose-950/90 border-2 border-amber-400/80 hover:border-amber-300 transition-all duration-300 transform hover:scale-105 active:scale-95 glow-red group backdrop-blur-md cursor-pointer"
-          >
-            <div className="relative flex items-center justify-center shrink-0">
-              <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-amber-200 group-hover:rotate-12 transition-transform" />
-              {totalCartItems > 0 && (
-                <span className="absolute -top-2.5 -right-2.5 bg-amber-400 text-rose-950 text-[10px] sm:text-xs font-black min-w-5 h-5 px-1 rounded-full flex items-center justify-center shadow-lg border border-rose-950 animate-pulse">
-                  {totalCartItems}
-                </span>
-              )}
-            </div>
+      <AnimatePresence>
+        {isCheckoutOpen && (
+          <Suspense key="checkout-suspense" fallback={null}>
+            <CheckoutModal
+              key="checkout-modal"
+              isOpen={isCheckoutOpen}
+              onClose={() => setIsCheckoutOpen(false)}
+              cartItems={cartItems}
+              useRedPrice={sheetsConfig.useRedPrice}
+              onOrderSuccess={(order) => {
+                setIsCheckoutOpen(false);
+                setOrderSuccessData(order);
+              }}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
 
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <span className="font-bold text-xs sm:text-sm tracking-wide">
-                Checkout di sini
-              </span>
+      <AnimatePresence>
+        {isSheetsModalOpen && (
+          <Suspense key="sheets-suspense" fallback={null}>
+            <GoogleSheetsModal
+              key="sheets-modal"
+              isOpen={isSheetsModalOpen}
+              onClose={() => setIsSheetsModalOpen(false)}
+              config={sheetsConfig}
+              onConfigChange={setSheetsConfig}
+              onSyncProducts={loadProducts}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
 
-              {totalCartPrice > 0 && (
-                <span className="border-l border-rose-400/40 pl-2 text-amber-200 font-price font-black text-xs sm:text-sm">
-                  {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(totalCartPrice)}
-                </span>
-              )}
-            </div>
-          </button>
-        </div>
-      )}
-
-      {/* Modals */}
-      {isCartOpen && (
-        <CartDrawer
-          isOpen={isCartOpen}
-          onClose={() => setIsCartOpen(false)}
-          cartItems={cartItems}
-          useRedPrice={sheetsConfig.useRedPrice}
-          onUpdateQuantity={handleUpdateCartQuantity}
-          onClearCart={handleClearCart}
-          onProceedToCheckout={() => {
-            setIsCartOpen(false);
-            setIsCheckoutOpen(true);
-          }}
-        />
-      )}
-
-      {isCheckoutOpen && (
-        <CheckoutModal
-          isOpen={isCheckoutOpen}
-          onClose={() => setIsCheckoutOpen(false)}
-          cartItems={cartItems}
-          useRedPrice={sheetsConfig.useRedPrice}
-          onOrderSuccess={(order) => {
-            setIsCheckoutOpen(false);
-            setOrderSuccessData(order);
-          }}
-        />
-      )}
-
-      {isSheetsModalOpen && (
-        <GoogleSheetsModal
-          isOpen={isSheetsModalOpen}
-          onClose={() => setIsSheetsModalOpen(false)}
-          config={sheetsConfig}
-          onConfigChange={setSheetsConfig}
-          onSyncProducts={loadProducts}
-        />
-      )}
-
-      {orderSuccessData && (
-        <OrderSuccessModal
-          order={orderSuccessData}
-          onClose={() => setOrderSuccessData(null)}
-          onResetOrder={() => {
-            setCartItems([]);
-            setOrderSuccessData(null);
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {orderSuccessData && (
+          <OrderSuccessModal
+            key="order-success-modal"
+            order={orderSuccessData}
+            onClose={() => setOrderSuccessData(null)}
+            onResetOrder={() => {
+              setCartItems([]);
+              setOrderSuccessData(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Footer */}
-      <footer className="mt-14 py-10 px-4 border-t-2 border-rose-600/60 bg-gradient-to-b from-[#22040a] via-[#160205] to-[#0d0103] text-center text-xs relative z-10 shadow-2xl">
+      <footer className="mt-14 py-10 px-4 border-t border-white/10 bg-gradient-to-b from-[#1a0308] via-[#120205] to-[#0a0103] text-center text-xs relative z-10">
         <div className="max-w-4xl mx-auto space-y-3">
-          <div className="font-cinzel font-black text-rose-100 text-base sm:text-lg tracking-wider drop-shadow-md">
+          <div className="font-cinzel font-bold text-white text-base sm:text-lg tracking-wider">
             {STORE_INFO.name}
           </div>
-          <div className="text-amber-300 font-extrabold text-xs sm:text-sm tracking-widest uppercase">
+          <div className="text-amber-300/95 font-semibold text-xs sm:text-sm tracking-[0.14em] uppercase">
             {STORE_INFO.subtitle}
           </div>
-          <p className="text-slate-200 font-medium text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
+          <p className="text-rose-100/80 font-normal text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
             {STORE_INFO.tagline}
           </p>
 
@@ -413,45 +439,61 @@ export default function App() {
               href={`https://wa.me/${STORE_INFO.waNumber}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-rose-950 border border-emerald-500/60 text-emerald-300 text-xs font-bold hover:bg-rose-900 hover:text-white transition-all shadow-md"
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full bg-white/[0.06] border border-emerald-500/45 text-emerald-300 text-xs font-semibold hover:bg-emerald-950/60 hover:text-white transition-colors"
             >
               <span>CS WhatsApp:</span>
-              <span className="font-mono font-extrabold text-white text-sm">{STORE_INFO.phone}</span>
+              <span className="font-price font-bold text-white text-sm tabular-nums">{STORE_INFO.phone}</span>
             </a>
-            <span className="inline-block px-3 py-1.5 rounded-full bg-rose-900/60 border border-rose-500/40 text-amber-200 font-bold text-xs">
+            <span className="text-amber-200/90 font-medium text-xs">
               {STORE_INFO.promoBanner}
             </span>
           </div>
 
-          <p className="text-[11px] text-rose-300 font-mono pt-3 border-t border-rose-900/40">
-            Official Kediri Online Delivery &bull; Real-time Direct WhatsApp Order
+          <p className="text-[11px] text-rose-200/60 pt-3 border-t border-white/10">
+            Official Kediri Online Delivery &middot; Direct WhatsApp Order
           </p>
         </div>
       </footer>
 
-      {/* Floating Category Filters - Sembunyikan saat checkout, cart, vertical menu, atau order success popup terbuka */}
-      {!isCheckoutOpen && !isCartOpen && !isVerticalMenuOpen && !orderSuccessData && (
-        <CategoryFilter
-          categories={dynamicCategories}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          categoryCounts={categoryCounts}
-          hasCartItems={totalCartItems > 0}
-        />
-      )}
+      {/* Unified Floating Liquid Glass Dock (Mobile merges Category + Checkout) */}
+      <AnimatePresence>
+        {!isCheckoutOpen && !isCartOpen && !isVerticalMenuOpen && !orderSuccessData && (
+          <CategoryFilter
+            key="category-dock"
+            categories={dynamicCategories}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            categoryCounts={categoryCounts}
+            hasCartItems={totalCartItems > 0}
+            totalCartItems={totalCartItems}
+            totalCartPrice={totalCartPrice}
+            onOpenCart={() => setIsCartOpen(true)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Mode Menu Vertikal (Otomatis Copy ke PNG) */}
       {isVerticalMenuOpen && (
         <div className="fixed inset-0 z-[10000] overflow-y-auto bg-[#0a0103]">
-          <VerticalMenuView
-            products={products}
-            categories={dynamicCategories}
-            useRedPrice={sheetsConfig.useRedPrice}
-            onClose={() => setIsVerticalMenuOpen(false)}
-            autoCapture={autoCaptureVertical}
-          />
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center text-rose-100/80 text-sm font-medium">
+                Memuat tampilan menu vertikal...
+              </div>
+            }
+          >
+            <VerticalMenuView
+              products={products}
+              categories={dynamicCategories}
+              useRedPrice={sheetsConfig.useRedPrice}
+              onClose={() => setIsVerticalMenuOpen(false)}
+              autoCapture={autoCaptureVertical}
+            />
+          </Suspense>
         </div>
       )}
-    </div>
+        </div>
+      </LazyMotion>
+    </MotionConfig>
   );
 }

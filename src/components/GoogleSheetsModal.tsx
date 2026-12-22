@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { SheetsConfig } from '../types/menu';
 import { pingSheets, triggerFillCategoriesInSheets, saveSheetsConfig } from '../services/sheetsService';
 import { X, Database, CheckCircle2, AlertCircle, RefreshCw, Zap, Tag, ShieldCheck, Link, ExternalLink } from 'lucide-react';
+import * as m from 'motion/react-m';
 
 interface GoogleSheetsModalProps {
   isOpen: boolean;
@@ -87,8 +88,25 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-      <div className="w-full max-w-xl bg-[#140407] border border-rose-900/50 rounded-3xl shadow-2xl overflow-hidden relative">
+    <m.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      onClick={onClose}
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <m.div
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 8 }}
+        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Integrasi Google Sheets"
+        className="w-full max-w-xl bg-[#140407] border border-white/12 rounded-3xl shadow-2xl overflow-hidden relative"
+      >
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-rose-900/40 flex items-center justify-between bg-[#19060a]">
           <div className="flex items-center gap-2">
@@ -212,7 +230,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             Simpan Pengaturan
           </button>
         </div>
-      </div>
-    </div>
+      </m.div>
+    </m.div>
   );
 };

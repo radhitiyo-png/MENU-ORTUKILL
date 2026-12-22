@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { OrderDetails } from '../types/menu';
 import { STORE_INFO } from '../data/initialMenu';
 import { CheckCircle2, Copy, ExternalLink, MapPin, Phone, RefreshCw, ShoppingBag, X } from 'lucide-react';
+import * as m from 'motion/react-m';
 
 interface OrderSuccessModalProps {
   order: OrderDetails | null;
@@ -80,8 +81,25 @@ Mohon diproses pesanannya ya kak, terima kasih!`;
   };
 
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-      <div className="w-full max-w-lg bg-[#140407] border border-rose-900/50 rounded-3xl shadow-2xl overflow-hidden relative my-auto">
+    <m.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      onClick={onClose}
+      className="fixed inset-0 z-[70] overflow-y-auto bg-black/82 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <m.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 8 }}
+        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pesanan Terkirim"
+        className="w-full max-w-lg bg-[#140407] border border-white/12 rounded-3xl shadow-2xl overflow-hidden relative my-auto"
+      >
         {/* Header */}
         <div className="p-5 border-b border-rose-900/40 bg-gradient-to-r from-emerald-950 via-rose-950 to-emerald-950 text-center relative">
           <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto mb-2">
@@ -148,9 +166,9 @@ Mohon diproses pesanannya ya kak, terima kasih!`;
               <button
                 type="button"
                 onClick={handleCopy}
-                className="text-rose-400 hover:text-rose-200 flex items-center gap-1 text-[11px]"
+                className="text-rose-200 hover:text-white flex items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer"
               >
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{copied ? 'Tercopy!' : 'Copy Teks'}</span>
               </button>
             </div>
@@ -185,7 +203,7 @@ Mohon diproses pesanannya ya kak, terima kasih!`;
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </m.div>
+    </m.div>
   );
 };

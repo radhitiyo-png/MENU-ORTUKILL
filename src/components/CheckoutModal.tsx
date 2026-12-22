@@ -21,6 +21,7 @@ import {
 import { saveTransactionToSheets } from '../services/sheetsService';
 import { getDeliveryEstimate, DeliveryEstimate, STORE_ORIGIN } from '../services/deliveryService';
 import { LeafletMapPicker } from './LeafletMapPicker';
+import * as m from 'motion/react-m';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -257,8 +258,25 @@ Mohon diproses pesanannya ya kak, terima kasih!`;
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in">
-      <div className="w-full max-w-2xl bg-[#140407] border border-rose-900/50 rounded-3xl shadow-2xl overflow-hidden relative max-h-[92vh] flex flex-col my-auto">
+    <m.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      onClick={onClose}
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/82 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+    >
+      <m.div
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 8 }}
+        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Checkout Pesanan WhatsApp"
+        className="w-full max-w-2xl bg-[#140407] border border-white/12 rounded-3xl shadow-2xl overflow-hidden relative max-h-[92vh] flex flex-col my-auto"
+      >
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-rose-900/40 flex items-center justify-between bg-[#19060a] shrink-0">
           <div>
@@ -546,7 +564,7 @@ Mohon diproses pesanannya ya kak, terima kasih!`;
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </m.div>
+    </m.div>
   );
 };
